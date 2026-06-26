@@ -1,58 +1,199 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Ecoflow Middleware
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Laravel middleware for integrating with EcoFlow devices (especially PowerOcean). It supports two complementary API paths:
 
-## About Laravel
+1. **Developer API** — Official IoT platform with HMAC-SHA256 signed HTTP requests (`accessKey` + `secretKey`).
+2. **Private App API + MQTT** — Same path as the EcoFlow mobile app and [ecoflow-powerocean-ha](https://github.com/Feberdin/ecoflow-powerocean-ha): app login, temporary MQTT credentials, and real-time Protobuf telemetry.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Requirements
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+- PHP 8.3+
+- Composer
+- Laravel 13
+- EcoFlow developer account (for Developer API commands)
+- EcoFlow app account (for MQTT telemetry commands)
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
-
-## Learning Laravel
-
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+## Setup
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+composer install
+cp .env.example .env
+php artisan key:generate
+php artisan migrate
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Copy credentials into `.env` (see [Environment variables](#environment-variables) below).
 
-## Contributing
+## Environment variables
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+### Developer API (HMAC signing)
 
-## Code of Conduct
+Used by `ecoflow:test-auth`, `ecoflow:test-quota`, and `ecoflow:test-phase-a`.
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+| Variable | Required | Default | Description |
+|----------|----------|---------|-------------|
+| `ECOFLOW_API_HOST` | No | `https://api.ecoflow.com` | Developer API base URL. EU users may need `https://api-e.ecoflow.com`. |
+| `ECOFLOW_ACCESS_KEY` | Yes* | — | Access key from the [EcoFlow developer portal](https://developer.ecoflow.com). |
+| `ECOFLOW_SECRET_KEY` | Yes* | — | Secret key from the developer portal. |
+| `ECOFLOW_HTTP_TIMEOUT` | No | `10` | HTTP request timeout in seconds. |
+| `ECOFLOW_HTTP_CONNECT_TIMEOUT` | No | `3` | HTTP connect timeout in seconds. |
 
-## Security Vulnerabilities
+\* Required for commands that read from `.env`. `ecoflow:test-auth` can also accept keys via CLI options.
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+### Private App API + MQTT
+
+Used by `ecoflow:test-mqtt-telemetry`. These are your **EcoFlow app** login credentials, not developer API keys.
+
+| Variable | Required | Default | Description |
+|----------|----------|---------|-------------|
+| `ECOFLOW_EMAIL` | Yes | — | EcoFlow app account email. |
+| `ECOFLOW_PASSWORD` | Yes | — | EcoFlow app account password. |
+| `ECOFLOW_APP_API_HOST` | No | `https://api.ecoflow.com` | Private API base URL for login and MQTT cert fetch. |
+| `ECOFLOW_APP_MQTT_HOST` | No | `mqtt-e.ecoflow.com` | MQTT broker hostname (overridden by API response when provided). |
+| `ECOFLOW_APP_MQTT_PORT` | No | `8883` | MQTT broker port. |
+| `ECOFLOW_APP_HTTP_TIMEOUT` | No | `15` | HTTP timeout for app login / certification requests. |
+| `ECOFLOW_APP_MQTT_TIMEOUT` | No | `20` | Seconds to wait for MQTT telemetry after connecting. |
+
+**Notes for MQTT path:**
+
+- App **2FA must be disabled** in the EcoFlow app.
+- Device serial numbers are normalized to uppercase automatically.
+- PowerOcean Plus may return error `1006` on the Developer API; the MQTT path is the recommended approach for real-time PowerOcean data.
+
+## Artisan commands
+
+### `ecoflow:test-auth`
+
+Verify Developer API credentials and list bound devices.
+
+```bash
+php artisan ecoflow:test-auth \
+  --access-key=YOUR_ACCESS_KEY \
+  --secret-key=YOUR_SECRET_KEY
+```
+
+Optional host override:
+
+```bash
+php artisan ecoflow:test-auth \
+  --access-key=YOUR_ACCESS_KEY \
+  --secret-key=YOUR_SECRET_KEY \
+  --host=https://api-e.ecoflow.com
+```
+
+### `ecoflow:test-quota`
+
+Fetch all quota values for a device using Developer API credentials from `.env`.
+
+```bash
+php artisan ecoflow:test-quota R37EXAMPLE000001
+```
+
+### `ecoflow:test-phase-a`
+
+Fetch Phase A real-time data (voltage, current, power) via the Developer API `POST /iot-open/sign/device/quota` endpoint.
+
+```bash
+php artisan ecoflow:test-phase-a HJ31ZDH2ZF690029
+```
+
+Requires `ECOFLOW_ACCESS_KEY` and `ECOFLOW_SECRET_KEY` in `.env`.
+
+### `ecoflow:test-mqtt-telemetry`
+
+Fetch real-time telemetry via the private app API and MQTT (Phase A/B/C, energy stream, etc.). Recommended for PowerOcean.
+
+```bash
+php artisan ecoflow:test-mqtt-telemetry R37EXAMPLE000001
+```
+
+Requires `ECOFLOW_EMAIL` and `ECOFLOW_PASSWORD` in `.env`.
+
+## Programmatic usage
+
+### Developer API
+
+```php
+use App\Services\Ecoflow\EcoflowAuthService;
+
+$service = app(EcoflowAuthService::class);
+
+// Verify credentials and list devices
+$auth = $service->authenticate();
+
+// All quota for a serial number
+$quota = $service->getAllQuota('R37EXAMPLE000001');
+
+// Phase A data only
+$phaseA = $service->getPhaseAData('HJ31ZDH2ZF690029');
+```
+
+### Private App API + MQTT
+
+```php
+use App\Services\Ecoflow\EcoflowPowerOceanService;
+
+$service = app(EcoflowPowerOceanService::class);
+
+$result = $service->fetchTelemetry('R37EXAMPLE000001');
+
+$result->phaseA->vol;         // Phase A voltage
+$result->phaseB->actPwr;      // Phase B active power
+$result->energyStream?->soc;   // Battery SOC (%)
+$result->batteries;            // Per-pack battery data
+```
+
+## Architecture overview
+
+```
+Developer API                          Private App API + MQTT
+─────────────────                      ─────────────────────────
+EcoflowSignatureGenerator              EcoflowAppAuthService
+        │                                      │
+EcoflowAuthService                     EcoflowMqttClient
+  • authenticate()                           │
+  • getAllQuota()                    EcoflowProtobufDecoder
+  • getPhaseAData()                          │
+                                     EcoflowPowerOceanService
+                                       • fetchTelemetry()
+```
+
+| Concern | Developer API | MQTT path |
+|---------|---------------|-----------|
+| Credentials | `ECOFLOW_ACCESS_KEY` / `SECRET_KEY` | `ECOFLOW_EMAIL` / `PASSWORD` |
+| Auth | HMAC-SHA256 per request | Bearer token + MQTT cert |
+| Phase data | `POST …/device/quota` with `pcsAPhase` | Protobuf `JTS1_EMS_HEARTBEAT` |
+| Real-time | Request/response | Push stream over MQTT |
+
+## Testing
+
+```bash
+# All tests
+php artisan test --compact
+
+# Ecoflow-related tests only
+php artisan test --compact --filter=Ecoflow
+```
+
+Tests use `Http::fake()` and a fake MQTT client — no live API or broker connections in CI.
+
+## Project structure
+
+```
+app/
+├── Console/Commands/Ecoflow/     # Artisan test commands
+├── Data/Ecoflow/                 # Result DTOs
+├── Services/Ecoflow/
+│   ├── EcoflowAuthService.php    # Developer API
+│   ├── EcoflowPowerOceanService.php
+│   ├── EcoflowSignatureGenerator.php
+│   ├── App/EcoflowAppAuthService.php
+│   └── Mqtt/
+│       ├── EcoflowMqttClient.php
+│       └── EcoflowProtobufDecoder.php
+config/services.php               # ecoflow + ecoflow_app config blocks
+```
 
 ## License
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+MIT

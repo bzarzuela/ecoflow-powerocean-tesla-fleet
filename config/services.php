@@ -35,4 +35,22 @@ return [
         ],
     ],
 
+    'ecoflow' => [
+        'host' => env('ECOFLOW_API_HOST', 'https://api.ecoflow.com'),
+        'access_key' => env('ECOFLOW_ACCESS_KEY'),
+        'secret_key' => env('ECOFLOW_SECRET_KEY'),
+        'timeout' => env('ECOFLOW_HTTP_TIMEOUT', 10),
+        'connect_timeout' => env('ECOFLOW_HTTP_CONNECT_TIMEOUT', 3),
+    ],
+
+    'ecoflow_app' => [
+        'api_host' => env('ECOFLOW_APP_API_HOST', 'https://api.ecoflow.com'),
+        'mqtt_host' => env('ECOFLOW_APP_MQTT_HOST', 'mqtt-e.ecoflow.com'),
+        'mqtt_port' => env('ECOFLOW_APP_MQTT_PORT', 8883),
+        'email' => env('ECOFLOW_EMAIL'),
+        'password' => env('ECOFLOW_PASSWORD'),
+        'timeout' => env('ECOFLOW_APP_HTTP_TIMEOUT', 15),
+        'mqtt_timeout' => env('ECOFLOW_APP_MQTT_TIMEOUT', 20),
+    ],
+
 ];
