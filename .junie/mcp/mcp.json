@@ -1,0 +1,11 @@
+{
+    "mcpServers": {
+        "laravel-boost": {
+            "command": "/Users/bryan/Library/Application Support/Herd/bin/php84",
+            "args": [
+                "/Users/bryan/dev-valet/ecoflow-middleware/artisan",
+                "boost:mcp"
+            ]
+        }
+    }
+}
